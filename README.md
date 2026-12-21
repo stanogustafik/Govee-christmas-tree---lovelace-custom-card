@@ -21,7 +21,7 @@ Plain vanilla JS, no build step.
 2. Go to **Settings → Dashboards → ⋮ → Resources** and add `/local/govee-tree-card.js` as a **JavaScript module**.
 3. Hard-refresh the browser.
 
-The card then appears in the **Add card** picker as "Govee Tree Card". If it does not, check the browser console (F12) for `GOVEE-TREE-CARD v1.1.1`; if missing, the resource is not loaded or is cached.
+The card then appears in the **Add card** picker as "Govee Tree Card". If it does not, check the browser console (F12) for `GOVEE-TREE-CARD v1.1.2`; if missing, the resource is not loaded or is cached.
 
 ## Configuration
 

@@ -309,9 +309,10 @@ class GoveeTreeCard extends HTMLElement {
     });
   }
 }
-console.info("%c GOVEE-TREE-CARD %c v1.1.1", "background:#2ecc40;color:#000", "");
+window.customCards = window.customCards || [];
+if (!window.customCards.some(c => c.type === "govee-tree-card")) window.customCards.push({ type: "govee-tree-card", name: "Govee Tree Card", description: "Effects, colours and live preview for a Govee Christmas tree light (govee2mqtt)", preview: false, documentationURL: "https://github.com/stanogustafik/Govee-christmas-tree---lovelace-custom-card" });
+console.info("%c GOVEE-TREE-CARD %c v1.1.2", "background:#2ecc40;color:#000", "");
 customElements.define("govee-tree-card", GoveeTreeCard);
-window.customCards = (window.customCards || []).concat({ type: "govee-tree-card", name: "Govee Tree Card", description: "Effects, colours and live preview for a Govee Christmas tree light (govee2mqtt)", preview: false, documentationURL: "https://github.com/stanogustafik/Govee-christmas-tree---lovelace-custom-card" });
 
 
 // ---------- visual config editor (Lovelace card editor) ----------
