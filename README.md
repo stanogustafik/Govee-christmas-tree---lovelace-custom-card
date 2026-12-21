@@ -63,6 +63,15 @@ favorites:                        # veľké tlačidlá
 | `allow_edit` | `true` | Zobrazí ceruzku na úpravu obľúbených priamo v karte. |
 | `speed_entity` | – | Voliteľná entita `number` pre rýchlosť; hodnota sa zapíše cez `number.set_value`. |
 
+### Ako nastaviť obľúbené efekty
+
+1. Zapni úpravu pomocou ikony ceruzky v karte (vyžaduje `allow_edit: true`, predvolené).
+2. Klikni na **+** (nové tlačidlo) alebo na existujúce tlačidlo.
+3. Do poľa **Efekt** píš ľubovoľnú časť názvu, na veľkosti písmen nezáleží (napr. `cand` nájde *Candy Cane*). Pod poľom sa zobrazí filtrovaný zoznam; klikni na efekt, ktorý chceš.
+4. Voliteľne nastav emoji a vlastný názov a ulož.
+
+Zoznam efektov karta berie z atribútu `effect_list` entity `entity` (a ak ho nemá, skúsi segmenty). Ak sa pod poľom zobrazí hláška, že zoznam sa nenašiel, skontroluj v **Vývojárske nástroje → Stavy**, že zadaná `entity` je svetlo z govee2mqtt (nie z Matteru) a má atribút `effect_list`. Obľúbené môžeš tiež zapísať priamo v YAML cez `favorites`.
+
 ### Helper pre obľúbené (`favorites_entity`)
 
 Vytvor v **Nastavenia → Zariadenia a služby → Pomocníci** pomocníka typu **Text** a nastav **maximálnu dĺžku na 255** (maximum pre `input_text`). Obľúbené sa ukladajú ako krátky zápis do tohto poľa, takže ich môže byť obmedzený počet. Alternatívne v YAML:

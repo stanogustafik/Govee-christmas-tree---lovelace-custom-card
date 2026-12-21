@@ -193,14 +193,16 @@ class GoveeTreeCard extends HTMLElement {
     const $ = id => this._root.getElementById(id), e = this._ed, el = $("ed");
     if (!e) { el.innerHTML = ""; el.className = ""; return; }
     el.className = "ed";
+    this._effList = this._effects();
     const EM = "🎅🍭✨🌈❄️🌌🎆🎵🎄⭐🔔🕯️🎁🦌☃️🎉💖🔥🌙🎶".match(/\p{Extended_Pictographic}\uFE0F?/gu);
     el.innerHTML = `<b>${e.i >= 0 ? "Upraviť tlačidlo" : "Nové tlačidlo"}</b>
- <input id="ef" placeholder="🔎 Efekt (hľadaj v zozname)" value="${e.d.effect}"><div class="el" id="edl"></div>
+ <input id="ef" placeholder="🔎 Efekt (hľadaj v zozname)" value="${e.d.effect}"><small id="eh"></small><div class="el" id="edl"></div>
  <input id="ei" placeholder="Emoji" maxlength="4" value="${e.d.icon || ""}"><div class="em">${EM.map(x => `<button data-e="${x}">${x}</button>`).join("")}</div>
  <input id="en" placeholder="Názov (voliteľné)" value="${e.d.name || ""}">
  <div class="act"><button class="ok" id="eok">Uložiť</button><button id="ecx">Zrušiť</button>${e.i >= 0 ? '<button class="del" id="edel">Zmazať</button>' : ""}</div>`;
     const fill = () => {
       const q = $("ef").value.trim().toLowerCase(), list = this._effList || [];
+      $("eh").textContent = list.length ? `Efektov: ${list.length}. Píš časť názvu (na veľkosti nezáleží) a klikni na efekt v zozname.` : "Zoznam efektov (effect_list) sa nenašiel, názov efektu zadaj ručne presne tak, ako ho pozná svetlo.";
       $("edl").innerHTML = list.filter(f => !q || f.toLowerCase().includes(q)).slice(0, 40).map(f => `<button data-x="${f}" class="${f === e.d.effect ? "sel" : ""}">${f}</button>`).join("");
     };
     fill();
@@ -212,7 +214,14 @@ class GoveeTreeCard extends HTMLElement {
     $("ecx").onclick = () => { this._ed = null; this._renderEd(); };
     if ($("edel")) $("edel").onclick = () => { const l = this._favList(); l.splice(e.i, 1); this._saveFavs(l); };
     $("eok").onclick = () => {
-      if (!(this._effList || []).includes(e.d.effect)) { $("ef").style.borderColor = "#e74c3c"; return; }
+      const list = this._effList || [], v = (e.d.effect || "").trim().toLowerCase();
+      if (!v) { $("ef").style.borderColor = "#e74c3c"; return; }
+      if (list.length) {
+        let m = list.filter(f => f.toLowerCase() === v);
+        if (!m.length) m = list.filter(f => f.toLowerCase().includes(v));
+        if (m.length !== 1) { $("ef").style.borderColor = "#e74c3c"; $("eh").textContent = m.length ? "Hľadaný text sedí na viac efektov, vyber jeden zo zoznamu." : "Efekt sa v zozname nenašiel, vyber ho zo zoznamu."; return; }
+        e.d.effect = m[0];
+      } else e.d.effect = e.d.effect.trim();
       const l = this._favList(); if (e.i >= 0) l[e.i] = e.d; else l.push(e.d); this._saveFavs(l);
     };
   }
@@ -224,6 +233,17 @@ class GoveeTreeCard extends HTMLElement {
   disconnectedCallback() { this._ro && this._ro.disconnect(); this._ro = null; cancelAnimationFrame(this._raf); this._raf = null; }
   connectedCallback() { if (this._root && !this._raf) this._build(); }
 
+  // zoznam efektov: konfigurácia -> effect_list hlavnej entity -> effect_list ktoréhokoľvek segmentu
+  _effects() {
+    if (this._c.effects?.length) return this._c.effects;
+    const st = this._hass?.states || {}, own = st[this._c.entity]?.attributes?.effect_list;
+    if (own?.length) return own;
+    for (let i = 1; i <= (this._c.segment_count || 0); i++) {
+      const l = st[this._c.segment_prefix + String(i).padStart(3, "0")]?.attributes?.effect_list;
+      if (l?.length) return l;
+    }
+    return [];
+  }
   _svc(d, s, data) { this._hass.callService(d, s, { entity_id: this._c.entity, ...data }); }
 
   _sync() {
@@ -233,7 +253,7 @@ class GoveeTreeCard extends HTMLElement {
     this._rgb = a.rgb_color || this._rgb || [255, 200, 120]; this._bri = a.brightness ?? 255;
     $("pw").classList.toggle("on", this._on);
     $("br").value = this._bri;
-    const list = (this._c.effects || a.effect_list || []);
+    const list = this._effects();
     const fh = this._c.favorites_entity && this._hass.states[this._c.favorites_entity]?.state;
     const sig = list.length + "|" + this._effect + "|" + this._cat + "|" + this._q + "|" + this._edit + "|" + fh;
     if (sig !== this._sig) {
@@ -245,7 +265,7 @@ class GoveeTreeCard extends HTMLElement {
       $("tabs").innerHTML = CATS.map(([k, l]) => `<button data-t="${k}" class="${k === cat ? "sel" : ""}">${l}</button>`).join("");
       const all = this._favList(), edit = this._edit;
       this._effList = list;
-      const favs = all.map((f, i) => ({ ...f, i })).filter(f => edit || list.includes(f.effect));
+      const favs = all.map((f, i) => ({ ...f, i })).filter(f => edit || !list.length || list.includes(f.effect));
       $("favs").style.display = favs.length || edit ? "" : "none";
       $("favs").classList.toggle("editing", !!edit);
       $("fav").innerHTML = favs.map(f => `<button data-i="${f.i}" data-f="${f.effect}" class="${!edit && f.effect === this._effect ? "sel" : ""}"><i>${f.icon || "⭐"}</i>${f.name || f.effect}</button>`).join("")
