@@ -41,6 +41,52 @@ function effectPalette(name = "") {
   if (/night|starry|milky|universe|sleep|dream/.test(n)) return ["#3b2bff", "#9b5cff", "#fff3c4"];
   return null;
 }
+// ---- Data-driven preview profiles: effect name (lowercase) -> animation. Add new effects here. ----
+// h = height 0 (top) .. 1 (bottom), th = angle around the tree in radians, seg(n) = band index when split into n bands
+const C = { red: "#ff2020", green: "#27ff4a", white: "#ffffff", yellow: "#ffe14a", orange: "#ff8a00" };
+const PROFILES = {
+  // whole tree flashes through the colours, one per second
+  "christmas bell": { type: "flash", colors: [C.yellow, C.orange, C.green, C.white, C.red], period: 1 },
+  // 5 bands, the colours shift from band to band every second
+  "candy cane": { type: "bands", n: 5, colors: [C.green, C.red, C.white, C.yellow], period: 1 },
+  // 10 bands pulsing alternately, band colours swap every second
+  "candy cane b": { type: "pulse", n: 10, colors: [C.red, C.white], period: 1 },
+  // 5 bands, green and red swap every 2 s
+  "christmas": { type: "bands", n: 5, colors: [C.green, C.red], period: 2, alt: true },
+  // dark, green flows in from the top and red from the bottom (flickering fronts), they pass through each other, then leave opposite ways; loop
+  "christmas b": { type: "meet", top: C.green, bottom: C.red, period: 12 },
+  // white/green/red thirds orbit the tree, one lap in 5 s
+  "christmas bell b": { type: "orbit", colors: [C.white, C.green, C.red], period: 5 },
+};
+const hash = (a, b) => { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); };
+const PROFILE_FX = {
+  flash: (P, b, t) => P.colors[Math.floor(t / P.period) % P.colors.length],
+  bands: (P, b, t) => {
+    const sg = Math.min(P.n - 1, Math.floor(b.t * P.n)), st = Math.floor(t / P.period);
+    return P.colors[(P.alt ? sg % 2 + st : sg + st) % P.colors.length];
+  },
+  pulse: (P, b, t) => {
+    const sg = Math.min(P.n - 1, Math.floor(b.t * P.n)), ph = (t / P.period) % 1;
+    const col = P.colors[(sg + Math.floor(t / P.period)) % P.colors.length];
+    const a = .25 + .75 * (.5 + .5 * Math.sin(ph * 6.2832 + (sg % 2) * Math.PI));
+    return [col, a];
+  },
+  orbit: (P, b, t) => {
+    const pos = ((b.th / 6.2832 + t / P.period) % 1 + 1) % 1;   // pattern moves right to left on the front side
+    return P.colors[Math.min(P.colors.length - 1, Math.floor(pos * P.colors.length))];
+  },
+  meet: (P, b, t, i) => {
+    const u = (t % P.period) / P.period, cl = x => Math.max(0, Math.min(1, x)), h = b.t;
+    const gf = cl((u - .1) / .55), gt = cl((u - .65) / .25);
+    const fl = k => hash(i, Math.floor(t * 12) + k) > .45;
+    const g = h >= gt && h <= gf && (Math.abs(h - gf) > .06 || fl(0)) && gf > 0 && gt < 1;
+    const r = h <= 1 - gt && h >= 1 - gf && (Math.abs(h - (1 - gf)) > .06 || fl(7)) && gf > 0 && gt < 1;
+    if (g && r) return fl(3) ? P.top : P.bottom;
+    return g ? P.top : r ? P.bottom : null;
+  },
+};
+function profileOf(name) { return PROFILES[String(name || "").trim().toLowerCase()]; }
+
 const FAV_DEFAULTS = [["Christmas Eve","🎅"],["Candy Cane","🍭"],["Twinkle","✨"],["Rainbow","🌈"],["Let It Snow","❄️"],["Aurora","🌌"],["Fireworks B","🎆"],["Music: Rhythm","🎵"]];
 const CATS = [["xmas","🎄 Vianoce"],["music","🎵 Hudba"],["other","🌈 Ostatné"],["all","Všetky"]];
 const catOf = n => /^music/i.test(n) ? "music" : XMAS.test(n) ? "xmas" : "other";
@@ -68,7 +114,7 @@ class GoveeTreeCard extends HTMLElement {
     for (let i = 0; i < B; i++) {
       const t = i / (B - 1), y = 30 + t * 250;
       const w = 12 + t * 105, x = 150 + Math.sin(t * 17) * w;
-      this._bulbs.push({ x, y, seg: Math.floor(t * N) % N, ph: Math.random() * 6.28 });
+      this._bulbs.push({ t, th: t * 17, x, y, seg: Math.floor(t * N) % N, ph: Math.random() * 6.28 });
       bulbs += `<circle class="b" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.6"/>`;
     }
     r.innerHTML = `
@@ -292,10 +338,16 @@ class GoveeTreeCard extends HTMLElement {
     const els = this._root.querySelectorAll(".b"), sp = 0.3 + this._speed / 25;
     const [R, G, B] = this._rgb || [255, 200, 120], base = `rgb(${R},${G},${B})`;
     const k = this._effect ? effectKind(this._effect) : "static", pal = this._effect && effectPalette(this._effect);
+    const P = this._effect && profileOf(this._effect), kk = sp / 2.3;
     const br = this._on ? (this._bri || 255) / 255 : 0;
     this._bulbs.forEach((b, i) => {
       let col = pal ? pal[(i + Math.floor(t * sp * .5)) % pal.length] : base, a = 1;
       if (this._seg) { const c = this._seg[b.seg]; col = c ? `rgb(${c})` : "#222"; }
+      else if (P) {
+        let r = PROFILE_FX[P.type](P, b, t * kk, i);
+        if (Array.isArray(r)) { a = r[1]; r = r[0]; }
+        if (r === null) a = 0.05, col = "#444"; else col = r;
+      }
       else switch (k) {
         case "rainbow": col = hsl(t * 40 * sp + i * 7, 95, 55); break;
         case "christmas": { const c = pal || ["#ff2020", "#27ff4a"]; col = c[(Math.floor(t * sp * 1.2) + i) % c.length]; break; }
@@ -311,7 +363,7 @@ class GoveeTreeCard extends HTMLElement {
 }
 window.customCards = window.customCards || [];
 if (!window.customCards.some(c => c.type === "govee-tree-card")) window.customCards.push({ type: "govee-tree-card", name: "Govee Tree Card", description: "Effects, colours and live preview for a Govee Christmas tree light (govee2mqtt)", preview: false, documentationURL: "https://github.com/stanogustafik/Govee-christmas-tree---lovelace-custom-card" });
-console.info("%c GOVEE-TREE-CARD %c v1.1.2", "background:#2ecc40;color:#000", "");
+console.info("%c GOVEE-TREE-CARD %c v1.2.0", "background:#2ecc40;color:#000", "");
 customElements.define("govee-tree-card", GoveeTreeCard);
 
 
