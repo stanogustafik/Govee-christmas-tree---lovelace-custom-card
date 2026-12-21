@@ -13,6 +13,7 @@
  *   layout: auto | vertical | horizontal   # horizontal = 16:9 tile; auto switches at ~600 px width
  */
 const FALLBACK_COLORS = ["#ff2d2d","#ff8a00","#ffe14a","#2ecc40","#00c8ff","#3b6bff","#b04bff","#ff5ccf","#ffffff"];
+const norm = t => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const hex2rgb = h => [1,3,5].map(i => parseInt(h.substr(i,2),16));
 const hsl = (h,s,l) => `hsl(${h%360} ${s}% ${l}%)`;
 
@@ -201,9 +202,9 @@ class GoveeTreeCard extends HTMLElement {
  <input id="en" placeholder="Názov (voliteľné)" value="${e.d.name || ""}">
  <div class="act"><button class="ok" id="eok">Uložiť</button><button id="ecx">Zrušiť</button>${e.i >= 0 ? '<button class="del" id="edel">Zmazať</button>' : ""}</div>`;
     const fill = () => {
-      const q = $("ef").value.trim().toLowerCase(), list = this._effList || [];
+      const q = norm($("ef").value.trim()), list = this._effList || [];
       $("eh").textContent = list.length ? `Efektov: ${list.length}. Píš časť názvu (na veľkosti nezáleží) a klikni na efekt v zozname.` : "Zoznam efektov (effect_list) sa nenašiel, názov efektu zadaj ručne presne tak, ako ho pozná svetlo.";
-      $("edl").innerHTML = list.filter(f => !q || f.toLowerCase().includes(q)).slice(0, 40).map(f => `<button data-x="${f}" class="${f === e.d.effect ? "sel" : ""}">${f}</button>`).join("");
+      $("edl").innerHTML = list.filter(f => !q || norm(f).includes(q)).slice(0, 40).map(f => `<button data-x="${f}" class="${f === e.d.effect ? "sel" : ""}">${f}</button>`).join("");
     };
     fill();
     $("ef").oninput = ev => { e.d.effect = ev.target.value; fill(); };
@@ -235,12 +236,12 @@ class GoveeTreeCard extends HTMLElement {
 
   // zoznam efektov: konfigurácia -> effect_list hlavnej entity -> effect_list ktoréhokoľvek segmentu
   _effects() {
-    if (this._c.effects?.length) return this._c.effects;
+    if (Array.isArray(this._c.effects) && this._c.effects.length) return this._c.effects;
     const st = this._hass?.states || {}, own = st[this._c.entity]?.attributes?.effect_list;
-    if (own?.length) return own;
+    if (Array.isArray(own) && own.length) return own;
     for (let i = 1; i <= (this._c.segment_count || 0); i++) {
       const l = st[this._c.segment_prefix + String(i).padStart(3, "0")]?.attributes?.effect_list;
-      if (l?.length) return l;
+      if (Array.isArray(l) && l.length) return l;
     }
     return [];
   }
@@ -260,8 +261,8 @@ class GoveeTreeCard extends HTMLElement {
       this._sig = sig;
       const btn = f => `<button data-f="${f}" class="${f === this._effect ? "sel" : ""}">${f}</button>`;
       const cat = this._q ? "all" : this._cat;
-      const shown = list.filter(f => (!this._q || f.toLowerCase().includes(this._q)) && (cat === "all" || catOf(f) === cat));
-      $("fx").innerHTML = shown.map(btn).join("") || "<i>Nič nenájdené</i>";
+      const shown = list.filter(f => (!this._q || norm(f).includes(norm(this._q))) && (cat === "all" || catOf(f) === cat));
+      $("fx").innerHTML = shown.map(btn).join("") || (list.length ? "<i>Nič nenájdené</i>" : `<i>Entita ${this._c.entity} nemá žiadny effect_list (stav: ${st.state}). Skontroluj kľúč entity a prípadne odstráň z konfigurácie prázdne effects.</i>`);
       $("tabs").innerHTML = CATS.map(([k, l]) => `<button data-t="${k}" class="${k === cat ? "sel" : ""}">${l}</button>`).join("");
       const all = this._favList(), edit = this._edit;
       this._effList = list;
@@ -308,6 +309,7 @@ class GoveeTreeCard extends HTMLElement {
     });
   }
 }
+console.info("%c GOVEE-TREE-CARD %c v1.1.0", "background:#2ecc40;color:#000", "");
 customElements.define("govee-tree-card", GoveeTreeCard);
 window.customCards = (window.customCards || []).concat({ type: "govee-tree-card", name: "Govee Tree Card", description: "Efekty, farby a živý náhľad stromčeka" });
 

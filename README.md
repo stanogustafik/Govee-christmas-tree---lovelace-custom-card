@@ -85,6 +85,12 @@ input_text:
 
 Bez `favorites_entity` sa úpravy ukladajú len lokálne v prehliadači daného zariadenia.
 
+## Riešenie problémov
+
+- **Verzia karty:** po obnovení stránky (Ctrl+F5) musí byť v konzole prehliadača (F12) riadok `GOVEE-TREE-CARD v1.1.0`. Ak ho nevidíš, prehliadač používa starú vyrovnávaciu pamäť.
+- **„Nič nenájdené" bez písania:** v konfigurácii nenechávaj `effects: []` (prázdny zoznam) a skontroluj, že `entity` je `light.christmas_tree_lights`.
+- Karta teraz pri prázdnom zozname vypíše, ktorú entitu číta a aký má stav.
+
 ## Obmedzenia
 
 - **Rýchlosť vstavaných efektov** Govee API nevystavuje, preto ju nejde z Home Assistantu zmeniť. Posuvník rýchlosti bez `speed_entity` mení iba rýchlosť animácie náhľadu v karte.
