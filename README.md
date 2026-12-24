@@ -4,7 +4,7 @@
 
 A Lovelace card for Home Assistant that controls lighting effects of a Govee Christmas tree / string light. It works with the `light` entity from the **govee2mqtt** integration (effects = Govee scenes). It has a live tree preview, colour swatches, brightness, big favourite-effect buttons and a visual editor.
 
-Plain vanilla JS, no build step.
+Plain vanilla JS, no build step. Effect buttons pulse while a change is pending (MQTT can take several seconds) and show a check mark once the effect is active.
 
 ## Installation
 
@@ -21,7 +21,7 @@ Plain vanilla JS, no build step.
 2. Go to **Settings → Dashboards → ⋮ → Resources** and add `/local/govee-tree-card.js` as a **JavaScript module**.
 3. Hard-refresh the browser.
 
-The card then appears in the **Add card** picker as "Govee Tree Card". If it does not, check the browser console (F12) for `GOVEE-TREE-CARD v1.2.0`; if missing, the resource is not loaded or is cached.
+The card then appears in the **Add card** picker as "Govee Tree Card". If it does not, check the browser console (F12) for `GOVEE-TREE-CARD v1.3.0`; if missing, the resource is not loaded or is cached.
 
 ## Configuration
 

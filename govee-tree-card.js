@@ -135,6 +135,8 @@ class GoveeTreeCard extends HTMLElement {
  .ed .el{max-height:110px;overflow:auto;display:flex;flex-wrap:wrap;gap:4px;margin:4px 0} .ed .el button,.ed .em button,.ed .act button,.link{padding:5px 9px;border-radius:12px;border:0;cursor:pointer;background:#3a3a3a;color:var(--primary-text-color);font-size:12px}
  .ed .el button.sel{background:var(--primary-color);color:#fff} .ed .em{display:flex;flex-wrap:wrap;gap:2px} .ed .em button{font-size:18px;padding:2px 5px;background:none}
  .ed .act{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap} .ed .act .ok{background:#2ecc40;color:#fff} .ed .act .del{background:#c0392b;color:#fff}
+ .fav button.pend,.fx button.pend{border-color:var(--warning-color,#ffa600);animation:pend .8s ease-in-out infinite alternate} @keyframes pend{from{opacity:1;background:var(--secondary-background-color)}to{opacity:.55;background:var(--warning-color,#ffa600)}}
+ .fav button.sel::after,.fx button.sel::after{content:" ✓"}
  .fav button.add{border:2px dashed #666;background:none} .editing .fav button:not(.add){animation:wig .5s infinite alternate} @keyframes wig{to{transform:rotate(-2deg)}}
  .link{background:none;text-decoration:underline;color:var(--secondary-text-color)} .sm{width:40px!important;height:40px!important;font-size:18px!important}
  .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px} .tabs button{padding:6px 12px;border-radius:16px;border:0;cursor:pointer;background:var(--secondary-background-color);color:var(--primary-text-color);font-size:13px}
@@ -191,7 +193,15 @@ class GoveeTreeCard extends HTMLElement {
     $("sp").onchange = e => { if (this._c.speed_entity) this._hass.callService("number", "set_value", { entity_id: this._c.speed_entity, value: +e.target.value }); };
     $("sw").innerHTML = FALLBACK_COLORS.map(c => `<button data-c="${c}" style="background:${c}"></button>`).join("");
     $("sw").onclick = e => { const c = e.target.dataset?.c; if (c) { this._color = hex2rgb(c); this._svc("light", "turn_on", { rgb_color: hex2rgb(c) }); } };
-    const pick = e => { const b = e.target.closest("[data-f]"); if (b) this._svc("light", "turn_on", { effect: b.dataset.f }); };
+    const pick = e => {
+      const b = e.target.closest("[data-f]"); if (!b) return;
+      const f = b.dataset.f;
+      if (f !== this._effect) {   // pending feedback until the light reports the new effect (MQTT can take 7+ s)
+        this._pending = f; this._sig = null; this._sync();
+        clearTimeout(this._pt); this._pt = setTimeout(() => { this._pending = null; this._sig = null; this._hass && this._sync(); }, 30000);
+      }
+      this._svc("light", "turn_on", { effect: f });
+    };
     $("fx").onclick = pick;
     $("fav").onclick = e => {
       const b = e.target.closest("button"); if (!b) return;
@@ -297,15 +307,16 @@ class GoveeTreeCard extends HTMLElement {
     const st = this._hass.states[this._c.entity]; if (!st) return;
     const a = st.attributes, r = this._root, $ = id => r.getElementById(id);
     this._on = st.state === "on"; this._effect = a.effect || null;
+    if (this._pending && this._effect === this._pending) { this._pending = null; clearTimeout(this._pt); this._sig = null; }
     this._rgb = a.rgb_color || this._rgb || [255, 200, 120]; this._bri = a.brightness ?? 255;
     $("pw").classList.toggle("on", this._on);
     $("br").value = this._bri;
     const list = this._effects();
     const fh = this._c.favorites_entity && this._hass.states[this._c.favorites_entity]?.state;
-    const sig = list.length + "|" + this._effect + "|" + this._cat + "|" + this._q + "|" + this._edit + "|" + fh;
+    const sig = list.length + "|" + this._effect + "|" + this._cat + "|" + this._q + "|" + this._edit + "|" + fh + "|" + this._pending;
     if (sig !== this._sig) {
       this._sig = sig;
-      const btn = f => `<button data-f="${f}" class="${f === this._effect ? "sel" : ""}">${f}</button>`;
+      const btn = f => `<button data-f="${f}" class="${f === this._effect ? "sel" : f === this._pending ? "pend" : ""}">${f}</button>`;
       const cat = this._q ? "all" : this._cat;
       const shown = list.filter(f => (!this._q || norm(f).includes(norm(this._q))) && (cat === "all" || catOf(f) === cat));
       $("fx").innerHTML = shown.map(btn).join("") || (list.length ? "<i>Nič nenájdené</i>" : `<i>Entita ${this._c.entity} nemá žiadny effect_list (stav: ${st.state}). Skontroluj kľúč entity a prípadne odstráň z konfigurácie prázdne effects.</i>`);
@@ -315,12 +326,12 @@ class GoveeTreeCard extends HTMLElement {
       const favs = all.map((f, i) => ({ ...f, i })).filter(f => edit || !list.length || list.includes(f.effect));
       $("favs").style.display = favs.length || edit ? "" : "none";
       $("favs").classList.toggle("editing", !!edit);
-      $("fav").innerHTML = favs.map(f => `<button data-i="${f.i}" data-f="${f.effect}" class="${!edit && f.effect === this._effect ? "sel" : ""}"><i>${f.icon || "⭐"}</i>${f.name || f.effect}</button>`).join("")
+      $("fav").innerHTML = favs.map(f => `<button data-i="${f.i}" data-f="${f.effect}" class="${!edit && f.effect === this._effect ? "sel" : !edit && f.effect === this._pending ? "pend" : ""}"><i>${f.icon || "⭐"}</i>${f.name || f.effect}</button>`).join("")
         + (edit ? '<button class="add"><i>＋</i>Pridať</button>' : "");
       $("eft").innerHTML = edit ? `<button class="link" id="erst">Obnoviť predvolené</button> <small>${this._favMsg || (this._c.favorites_entity ? "Ukladá sa do zdieľaného helpera." : "Ukladá sa len v tomto zariadení.")}</small>` : "";
       if ($("erst")) $("erst").onclick = () => this._saveFavs(null);
     }
-    $("lbl").textContent = this._on ? (this._effect ? `Efekt: ${this._effect}` : "Statická farba") : "Vypnuté";
+    $("lbl").textContent = this._pending ? `Nastavujem: ${this._pending}…` : this._on ? (this._effect ? `Efekt: ${this._effect}` : "Statická farba") : "Vypnuté";
     // real feedback from segment entities, if configured
     const p = this._c.segment_prefix; this._seg = null;
     if (p) {
@@ -363,7 +374,7 @@ class GoveeTreeCard extends HTMLElement {
 }
 window.customCards = window.customCards || [];
 if (!window.customCards.some(c => c.type === "govee-tree-card")) window.customCards.push({ type: "govee-tree-card", name: "Govee Tree Card", description: "Effects, colours and live preview for a Govee Christmas tree light (govee2mqtt)", preview: false, documentationURL: "https://github.com/stanogustafik/Govee-christmas-tree---lovelace-custom-card" });
-console.info("%c GOVEE-TREE-CARD %c v1.2.0", "background:#2ecc40;color:#000", "");
+console.info("%c GOVEE-TREE-CARD %c v1.3.0", "background:#2ecc40;color:#000", "");
 customElements.define("govee-tree-card", GoveeTreeCard);
 
 
